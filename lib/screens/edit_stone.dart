@@ -53,12 +53,69 @@ class _EditStoneState extends State<EditStone> {
 
   @override
   void initState() {
-    db=DatabaseHelper.instance;
+    db = DatabaseHelper.instance;
+    selectedDayIndex = DateTime.now().weekday % 7 + 1;
     super.initState();
 
     if (widget.stoneId != null) {
       loadStone(widget.stoneId!);
     }
+  }
+
+  void showCustomSnackBar(String message, {bool isError = true}) {
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger.hideCurrentSnackBar();
+
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+        duration: const Duration(seconds: 3),
+        content: Material(
+          elevation: 50,
+          shadowColor: Colors.black.withValues(alpha: 0.5),
+          color: const Color.fromRGBO(20, 29, 35, 0.8),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 70,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isError
+                    ? Colors.redAccent.withValues(alpha: 0.5)
+                    : Colors.tealAccent.withValues(alpha: 0.5),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isError ? Icons.error_outline : Icons.check_circle_outline,
+                  color: isError ? Colors.redAccent : Colors.tealAccent,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: GoogleFonts.quicksand(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<StoneItem?> getStoneById(int stoneId) async {
@@ -70,7 +127,7 @@ class _EditStoneState extends State<EditStone> {
   }
 
   Future<void> updateStone(int stoneId, StoneItem stone) async {
-    await updateStone(stoneId, stone);
+    await db.updateStone(stoneId, stone);
   }
 
   Future<void> loadStone(int stoneId) async {
@@ -451,18 +508,17 @@ class _EditStoneState extends State<EditStone> {
 
   Future<void> saveStone() async {
     if (workController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter the work name')),
-      );
+      showCustomSnackBar('Please enter the work name');
       return;
     }
 
     _saveCurrentDayToMap();
-
+    if (selectedPoints == 0) {
+      showCustomSnackBar('Please select the points');
+      return;
+    }
     if (dayPointTimePeriod.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please configure at least one day')),
-      );
+      showCustomSnackBar('Please configure at least one day');
       return;
     }
 
@@ -470,6 +526,7 @@ class _EditStoneState extends State<EditStone> {
       stoneId: widget.stoneId,
       work: workController.text.trim(),
       day_point_time_period: Map<int, PHMP>.from(dayPointTimePeriod),
+      isCompleted: false,
     );
 
     if (widget.stoneId == null) {
@@ -497,7 +554,7 @@ class _EditStoneState extends State<EditStone> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color.fromARGB(255, 39, 52, 54),
       body: isLoading
           ? const Center(

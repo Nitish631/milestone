@@ -31,12 +31,15 @@ class _GoalEditState extends State<GoalEdit> {
   static const int firstYear = 2000;
   static const int lastYear = 2100;
 
-  DateTime selectedDate = DateTime.now();//
-
-  int selectedPoints = 0;//
-  late DatabaseHelper db;
-
+  bool isSaving = false;
   bool isLoading = false;
+  bool forEveryYear = false;
+
+  DateTime selectedDate = DateTime.now();
+
+  int selectedPoints = 0;
+
+  late DatabaseHelper db;
 
   final List<String> months = [
     'January',
@@ -59,7 +62,7 @@ class _GoalEditState extends State<GoalEdit> {
 
   @override
   void initState() {
-    db=DatabaseHelper.instance;
+    db = DatabaseHelper.instance;
     super.initState();
 
     if (widget.goalId != null) {
@@ -73,9 +76,6 @@ class _GoalEditState extends State<GoalEdit> {
     }
   }
 
-
-
-
   Future<GoalItem?> getGoalById(int goalId) async {
     return await db.getGoalById(goalId);
   }
@@ -84,39 +84,46 @@ class _GoalEditState extends State<GoalEdit> {
     await db.insertGoal(goal);
   }
 
-  Future<void> updateGoal(int goalId, GoalItem goal,context) async {
+  Future<void> updateGoal(int goalId, GoalItem goal) async {
     await db.updateGoal(goal);
-    Navigator.pop(context);
   }
-
-
-
 
   Future<void> loadGoal(int goalId) async {
     setState(() {
       isLoading = true;
     });
 
-    final goal = await getGoalById(goalId);
+    try {
+      final goal = await getGoalById(goalId);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (goal != null) {
-      goalController.text = goal.goal;
-      selectedDate = goal.reminderDate;
-      selectedPoints = goal.points.round();
+      if (goal != null) {
+        goalController.text = goal.goal;
+        selectedDate = goal.reminderDate;
+        selectedPoints = goal.points.round();
+        forEveryYear = goal.forEveryYear;
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
 
-        pointController.jumpToItem(selectedPoints);
-        syncDatePickers();
-      });
+          pointController.jumpToItem(selectedPoints);
+          syncDatePickers();
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to load goal: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
-
-    setState(() {
-      isLoading = false;
-    });
   }
 
   void syncDatePickers() {
@@ -172,7 +179,6 @@ class _GoalEditState extends State<GoalEdit> {
               ),
             ),
           ),
-
           Expanded(
             child: CupertinoPicker(
               scrollController: controller,
@@ -223,9 +229,7 @@ class _GoalEditState extends State<GoalEdit> {
               updateDate(day: index + 1);
             },
           ),
-
           const SizedBox(width: 8),
-
           buildDatePicker(
             title: 'Month',
             controller: monthController,
@@ -237,9 +241,7 @@ class _GoalEditState extends State<GoalEdit> {
               dayController.jumpToItem(selectedDate.day - 1);
             },
           ),
-
           const SizedBox(width: 8),
-
           buildDatePicker(
             title: 'Year',
             controller: yearController,
@@ -256,8 +258,6 @@ class _GoalEditState extends State<GoalEdit> {
     );
   }
 
-
-
   Widget buildPointPicker(double pickerHeight) {
     return Container(
       height: pickerHeight,
@@ -269,7 +269,6 @@ class _GoalEditState extends State<GoalEdit> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // LEFT: POINTS PICKER
           Expanded(
             flex: 1,
             child: Column(
@@ -287,7 +286,6 @@ class _GoalEditState extends State<GoalEdit> {
                     ),
                   ),
                 ),
-
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -328,9 +326,7 @@ class _GoalEditState extends State<GoalEdit> {
               ],
             ),
           ),
-
           const SizedBox(width: 15),
-
           Expanded(
             flex: 2,
             child: Column(
@@ -356,9 +352,7 @@ class _GoalEditState extends State<GoalEdit> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         const SizedBox(height: 10),
-
                         Text(
                           formattedDate,
                           style: GoogleFonts.quicksand(
@@ -367,7 +361,6 @@ class _GoalEditState extends State<GoalEdit> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-
                         Text(
                           '$selectedPoints points',
                           style: GoogleFonts.quicksand(
@@ -376,20 +369,25 @@ class _GoalEditState extends State<GoalEdit> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        Text(
+                          forEveryYear ? 'Every year' : 'One-time reminder',
+                          style: GoogleFonts.quicksand(
+                            color: Colors.tealAccent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 8),
-
-
                 Expanded(
                   flex: 1,
                   child: SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: saveGoal,
+                      onPressed: isSaving ? null : saveGoal,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.tealAccent,
                         foregroundColor: Colors.black,
@@ -397,14 +395,25 @@ class _GoalEditState extends State<GoalEdit> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: Text(
-                        widget.goalId == null ? 'Create Goal' : 'Update Goal',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.quicksand(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      child: isSaving
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.black,
+                              ),
+                            )
+                          : Text(
+                              widget.goalId == null
+                                  ? 'Create Goal'
+                                  : 'Update Goal',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.quicksand(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -422,37 +431,110 @@ class _GoalEditState extends State<GoalEdit> {
         '${selectedDate.year}';
   }
 
+  void showCustomSnackBar(String message, {bool isError = true}) {
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger.hideCurrentSnackBar();
+
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+        duration: const Duration(seconds: 3),
+        content: Material(
+          elevation: 12,
+          shadowColor: Colors.black.withValues(alpha: 0.5),
+          color: const Color.fromRGBO(20, 29, 35, 0.8),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 70,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isError
+                    ? Colors.redAccent.withValues(alpha: 0.5)
+                    : Colors.tealAccent.withValues(alpha: 0.5),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isError ? Icons.error_outline : Icons.check_circle_outline,
+                  color: isError ? Colors.redAccent : Colors.tealAccent,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: GoogleFonts.quicksand(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> saveGoal() async {
+    if (isSaving) return;
+
     if (goalController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter the goal name')),
-      );
+      showCustomSnackBar('Please enter the goal name');
       return;
     }
 
     if (selectedPoints == 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select the points')));
+      showCustomSnackBar('Please select the points');
       return;
     }
 
-    final goal = GoalItem(
-      goalId: widget.goalId,
-      goal: goalController.text.trim(),
-      reminderDate: selectedDate,
-      points: selectedPoints.toDouble(),
-    );
+    setState(() {
+      isSaving = true;
+    });
 
-    if (widget.goalId == null) {
-      await insertGoal(goal);
-    } else {
-      await updateGoal(widget.goalId!, goal,context);
+    try {
+      final goal = GoalItem(
+        goalId: widget.goalId,
+        goal: goalController.text.trim(),
+        reminderDate: selectedDate,
+        points: selectedPoints.toDouble(),
+        forEveryYear: forEveryYear,
+      );
+
+      if (widget.goalId == null) {
+        await insertGoal(goal);
+      } else {
+        await updateGoal(widget.goalId!, goal);
+      }
+
+      if (!mounted) return;
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to save goal: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSaving = false;
+        });
+      }
     }
-
-    if (!mounted) return;
-
-    Navigator.pop(context);
   }
 
   @override
@@ -468,7 +550,7 @@ class _GoalEditState extends State<GoalEdit> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color.fromARGB(255, 39, 52, 54),
       body: isLoading
           ? const Center(
@@ -490,7 +572,6 @@ class _GoalEditState extends State<GoalEdit> {
 
                 return Column(
                   children: [
-                    // MAIN APP BAR
                     Container(
                       height: 120,
                       width: double.infinity,
@@ -513,7 +594,6 @@ class _GoalEditState extends State<GoalEdit> {
                         ),
                       ),
                     ),
-
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(
@@ -522,81 +602,120 @@ class _GoalEditState extends State<GoalEdit> {
                           right: 20,
                           bottom: 30,
                         ),
-                        child: Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              Container(
-                                height: 180,
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 10
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color.fromARGB(136, 16, 27, 37),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      widget.goalId == null
-                                          ? 'New Goal'
-                                          : 'Edit Goal',
-                                      style: GoogleFonts.quicksand(
-                                        color: Colors.white,
-                                        fontSize: 25,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    TextField(
-                                      controller: goalController,
-                                      cursorColor: const Color.fromARGB(
-                                        255,
-                                        151,
-                                        248,
-                                        255,
-                                      ),
-                                      style: GoogleFonts.quicksand(
-                                        color: Colors.white,
-                                        fontSize: 20,
-                                      ),
-                                      decoration: InputDecoration(
-                                        hintText: 'Enter your goal',
-                                        hintStyle: GoogleFonts.quicksand(
-                                          color: Colors.white54,
-                                        ),
-                                        filled: true,
-                                        fillColor: const Color.fromARGB(
-                                          255,
-                                          54,
-                                          56,
-                                          68,
-                                        ),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          borderSide: BorderSide.none,
-                                        ),
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 15,
-                                              vertical: 17,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            Container(
+                              height: 180,
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
                               ),
-
-                              buildDatePickerSection(datePickerHeight),
-
-                              buildPointPicker(pointPickerHeight),
-                            ],
-                          ),
+                              decoration: BoxDecoration(
+                                color: const Color.fromARGB(136, 16, 27, 37),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          widget.goalId == null
+                                              ? 'New Goal'
+                                              : 'Edit Goal',
+                                          style: GoogleFonts.quicksand(
+                                            color: Colors.white,
+                                            fontSize: 25,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            forEveryYear = !forEveryYear;
+                                          });
+                                        },
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: forEveryYear
+                                              ? Colors.tealAccent
+                                              : const Color.fromARGB(
+                                                  255,
+                                                  54,
+                                                  56,
+                                                  68,
+                                                ),
+                                          foregroundColor: forEveryYear
+                                              ? Colors.black
+                                              : Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          forEveryYear
+                                              ? 'Every Year ✓'
+                                              : 'Every Year',
+                                          style: GoogleFonts.quicksand(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  TextField(
+                                    controller: goalController,
+                                    cursorColor: const Color.fromARGB(
+                                      255,
+                                      151,
+                                      248,
+                                      255,
+                                    ),
+                                    style: GoogleFonts.quicksand(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: 'Enter your goal',
+                                      hintStyle: GoogleFonts.quicksand(
+                                        color: Colors.white54,
+                                      ),
+                                      filled: true,
+                                      fillColor: const Color.fromARGB(
+                                        255,
+                                        54,
+                                        56,
+                                        68,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide.none,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 15,
+                                            vertical: 17,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            buildDatePickerSection(datePickerHeight),
+                            buildPointPicker(pointPickerHeight),
+                          ],
                         ),
                       ),
                     ),

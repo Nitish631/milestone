@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:milestone/DTOs/goal.dart';
 import 'package:milestone/screens/edit_goal.dart';
 import 'package:milestone/storage/database.dart';
+import 'dart:ui';
 
 class Goals extends StatefulWidget {
   const Goals({super.key});
@@ -43,26 +44,24 @@ class _GoalPageState extends State<Goals> {
   }
 
   Future<void> updateCompletion(GoalItem goal, bool? value) async {
-      if (value == null) return;
+    if (value == null) return;
 
-      final now = DateTime.now();
+    final now = DateTime.now();
 
-      if (goal.reminderDate.isBefore(now)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This goal has expired.'),
-          ),
-        );
-        return;
-      }
+    if (goal.reminderDate.isBefore(now)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('This goal has expired.')));
+      return;
+    }
 
-      setState(() {
-        goal.isCompleted = value;
-      });
+    setState(() {
+      goal.isCompleted = value;
+    });
 
-      if (value) {
-        await storeCompletedGoal(goal.goalId!);
-      }
+    if (value) {
+      await storeCompletedGoal(goal.goalId!);
+    }
   }
 
   Future<void> deleteGoalId() async {
@@ -195,7 +194,7 @@ class _GoalPageState extends State<Goals> {
       children: [
         Container(
           width: double.infinity,
-          color: const Color(0xFF2A4342),
+          color: const Color.fromARGB(255, 17, 28, 27),
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,87 +287,130 @@ class _GoalPageState extends State<Goals> {
             ? Positioned(
                 left: 30,
                 right: 30,
-                bottom: 270,
-                child: Container(
-                  padding: const EdgeInsets.all(30),
-                  decoration: BoxDecoration(
-                    color: const Color.fromARGB(255, 28, 29, 37),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Delete Stone?',
-                        style: GoogleFonts.quicksand(
-                          color: Colors.white,
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
+                bottom: 150,
+                child: Material(
+                  color: Colors.transparent,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(24, 25, 24, 22),
+                        decoration: BoxDecoration(
+                          color: const Color.fromRGBO(255, 255, 255, 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.2),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 25,
+                              spreadRadius: 2,
+                            ),
+                          ],
                         ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      Text(
-                        'Are you sure you want to delete this Stone?',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.quicksand(
-                          color: Colors.white70,
-                          fontSize: 16,
-                        ),
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                setState(() {
-                                  isPopupedDelete = false;
-                                });
-                              },
-                              child: Text(
-                                'Cancel',
-                                style: GoogleFonts.quicksand(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Delete Stone?',
+                              style: GoogleFonts.quicksand(
+                                color: Colors.white,
+                                fontSize: 23,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ),
 
-                          const SizedBox(width: 12),
+                            const SizedBox(height: 10),
 
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () async {
-                                await deleteGoalId();
-                                setState(() {
-                                  isPopupedDelete = false;
-                                });
-                                loadAllGoals();
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.redAccent,
-                                foregroundColor: Colors.white,
-                              ),
-                              child: Text(
-                                'Delete',
-                                style: GoogleFonts.quicksand(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            Text(
+                              'Are you sure you want to delete this Stone? This action cannot be undone.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.quicksand(
+                                color: Colors.white70,
+                                fontSize: 15,
+                                height: 1.5,
                               ),
                             ),
-                          ),
-                        ],
+
+                            const SizedBox(height: 25),
+
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        isPopupedDelete = false;
+                                      });
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 48),
+                                      foregroundColor: Colors.white,
+                                      side: BorderSide(
+                                        color: Colors.white.withOpacity(0.3),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Cancel',
+                                      style: GoogleFonts.quicksand(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(width: 12),
+
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () async {
+                                      await deleteGoalId();
+
+                                      if (!mounted) return;
+
+                                      setState(() {
+                                        isPopupedDelete = false;
+                                      });
+
+                                      loadAllGoals();
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 48),
+                                      foregroundColor: Colors.redAccent,
+                                      side: const BorderSide(
+                                        color: Colors.redAccent,
+                                        width: 1.5,
+                                      ),
+                                      backgroundColor: Colors.transparent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Delete',
+                                      style: GoogleFonts.quicksand(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               )
-            : const SizedBox(),
+            : SizedBox(),
       ],
     );
   }

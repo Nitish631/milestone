@@ -11,7 +11,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _databaseName = 'milestone_v2.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   Database? _database;
 
@@ -29,159 +29,248 @@ class DatabaseHelper {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _createTables,
+      onUpgrade: _onUpgrade,
     );
 
     return _database!;
   }
 
   Future<void> _createTables(Database db, int version) async {
-    // ROUTINES
     await db.execute('''
-    CREATE TABLE routines (
-      routine_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      day TEXT NOT NULL
-    )
-  ''');
-
-    // STONES: independent of routines
-    await db.execute('''
-    CREATE TABLE stones (
-      stone_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      work TEXT NOT NULL
-    )
-  ''');
-
-    // MANY-TO-MANY RELATIONSHIP
-    await db.execute('''
-    CREATE TABLE routine_stones (
-      routine_id INTEGER NOT NULL,
-      stone_id INTEGER NOT NULL,
-
-      PRIMARY KEY (routine_id, stone_id),
-
-      FOREIGN KEY (routine_id)
-        REFERENCES routines(routine_id)
-        ON DELETE CASCADE,
-
-      FOREIGN KEY (stone_id)
-        REFERENCES stones(stone_id)
-        ON DELETE CASCADE
-    )
-  ''');
-
-    // DEFAULT / ORDINARY STONE SCHEDULES
-    // day_index = 0 means the general default schedule.
-    // day_index = 1 to 7 means a default for a particular weekday.
-    await db.execute('''
-    CREATE TABLE stone_schedules (
-      schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      stone_id INTEGER NOT NULL,
-      day_index INTEGER NOT NULL,
-      point REAL NOT NULL,
-      hour INTEGER NOT NULL,
-      minute INTEGER NOT NULL,
-      period TEXT NOT NULL,
-
-      UNIQUE(stone_id, day_index),
-
-      FOREIGN KEY (stone_id)
-        REFERENCES stones(stone_id)
-        ON DELETE CASCADE
-    )
-  ''');
-
-    // ROUTINE-SPECIFIC SCHEDULE OVERRIDES
-    await db.execute('''
-    CREATE TABLE routine_stone_schedules (
-      schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      routine_id INTEGER NOT NULL,
-      stone_id INTEGER NOT NULL,
-      day_index INTEGER NOT NULL,
-      point REAL NOT NULL,
-      hour INTEGER NOT NULL,
-      minute INTEGER NOT NULL,
-      period TEXT NOT NULL,
-
-      UNIQUE(routine_id, stone_id, day_index),
-
-      FOREIGN KEY (routine_id, stone_id)
-        REFERENCES routine_stones(routine_id, stone_id)
-        ON DELETE CASCADE
-    )
-  ''');
-
-    // STONE COMPLETIONS: tracked separately for each routine
-    await db.execute('''
-    CREATE TABLE stone_completions (
-      routine_id INTEGER NOT NULL,
-      stone_id INTEGER NOT NULL,
-      completion_date TEXT NOT NULL,
-
-      PRIMARY KEY (routine_id, stone_id, completion_date),
-
-      FOREIGN KEY (routine_id, stone_id)
-        REFERENCES routine_stones(routine_id, stone_id)
-        ON DELETE CASCADE
-    )
-  ''');
-
-    // GOALS
-    await db.execute('''
-    CREATE TABLE goals (
-      goal_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      goal TEXT NOT NULL,
-      reminder_date TEXT NOT NULL,
-      points REAL NOT NULL,
-      is_completed INTEGER NOT NULL DEFAULT 0
-    )
-  ''');
-
-    // ANALYTICS
-    await db.execute('''
-    CREATE TABLE analytics (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      routine_id INTEGER NOT NULL,
-      date TEXT NOT NULL,
-      total_point REAL NOT NULL,
-      total_gained_point REAL NOT NULL,
-      total_stone INTEGER NOT NULL,
-      total_stone_completed INTEGER NOT NULL,
-      day TEXT NOT NULL,
-
-      UNIQUE(routine_id, date),
-
-      FOREIGN KEY (routine_id)
-        REFERENCES routines(routine_id)
-        ON DELETE CASCADE
-    )
-  ''');
-
-    // INDEXES
-    await db.execute('''
-    CREATE INDEX idx_routine_stones_stone
-    ON routine_stones(stone_id)
-  ''');
+      CREATE TABLE routines (
+        routine_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL UNIQUE
+      )
+    ''');
 
     await db.execute('''
-    CREATE INDEX idx_schedules_stone
-    ON stone_schedules(stone_id)
-  ''');
+      CREATE TABLE stones (
+        stone_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        work TEXT NOT NULL
+      )
+    ''');
 
     await db.execute('''
-    CREATE INDEX idx_routine_schedules
-    ON routine_stone_schedules(routine_id, stone_id)
-  ''');
+      CREATE TABLE routine_stones (
+        routine_id INTEGER NOT NULL,
+        stone_id INTEGER NOT NULL,
+
+        PRIMARY KEY (routine_id, stone_id),
+
+        FOREIGN KEY (routine_id)
+          REFERENCES routines(routine_id)
+          ON DELETE CASCADE,
+
+        FOREIGN KEY (stone_id)
+          REFERENCES stones(stone_id)
+          ON DELETE CASCADE
+      )
+    ''');
 
     await db.execute('''
-    CREATE INDEX idx_completions_date
-    ON stone_completions(completion_date)
-  ''');
+      CREATE TABLE stone_schedules (
+        schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        stone_id INTEGER NOT NULL,
+        day_index INTEGER NOT NULL,
+        point REAL NOT NULL,
+        hour INTEGER NOT NULL,
+        minute INTEGER NOT NULL,
+        period TEXT NOT NULL,
+
+        UNIQUE(stone_id, day_index),
+
+        FOREIGN KEY (stone_id)
+          REFERENCES stones(stone_id)
+          ON DELETE CASCADE
+      )
+    ''');
 
     await db.execute('''
-    CREATE INDEX idx_analytics_date
-    ON analytics(date)
-  ''');
+      CREATE TABLE routine_stone_schedules (
+        schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        routine_id INTEGER NOT NULL,
+        stone_id INTEGER NOT NULL,
+        day_index INTEGER NOT NULL,
+        point REAL NOT NULL,
+        hour INTEGER NOT NULL,
+        minute INTEGER NOT NULL,
+        period TEXT NOT NULL,
+
+        UNIQUE(routine_id, stone_id, day_index),
+
+        FOREIGN KEY (routine_id, stone_id)
+          REFERENCES routine_stones(routine_id, stone_id)
+          ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE stone_completions (
+        routine_id INTEGER NOT NULL,
+        stone_id INTEGER NOT NULL,
+        completion_date TEXT NOT NULL,
+
+        PRIMARY KEY (routine_id, stone_id, completion_date),
+
+        FOREIGN KEY (routine_id, stone_id)
+          REFERENCES routine_stones(routine_id, stone_id)
+          ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE goals (
+        goal_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        goal TEXT NOT NULL,
+        reminder_date TEXT NOT NULL,
+        points REAL NOT NULL,
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        every_year INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE analytics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        routine_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        total_point REAL NOT NULL,
+        total_gained_point REAL NOT NULL,
+        total_stone INTEGER NOT NULL,
+        total_stone_completed INTEGER NOT NULL,
+        day TEXT NOT NULL,
+
+        UNIQUE(routine_id, date),
+
+        FOREIGN KEY (routine_id)
+          REFERENCES routines(routine_id)
+          ON DELETE CASCADE
+      )
+    ''');
+
+    await _createIndexes(db);
   }
+
+  Future<void> _createIndexes(Database db) async {
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_routine_stones_stone
+      ON routine_stones(stone_id)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_schedules_stone
+      ON stone_schedules(stone_id)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_routine_schedules
+      ON routine_stone_schedules(routine_id, stone_id)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_completions_date
+      ON stone_completions(completion_date)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_analytics_date
+      ON analytics(date)
+    ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('''
+        ALTER TABLE goals
+        ADD COLUMN every_year INTEGER NOT NULL DEFAULT 0
+      ''');
+
+      await db.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_routines_day
+        ON routines(day)
+      ''');
+    }
+  }
+
+  // ==========================================
+  // ROUTINE HELPERS
+  // ==========================================
+
+  String getDayName(int dayIndex) {
+    const days = [
+      'Ordinary',
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+
+    if (dayIndex < 0 || dayIndex > 7) {
+      throw ArgumentError('Invalid day index: $dayIndex');
+    }
+
+    return days[dayIndex];
+  }
+
+  Future<int> getOrCreateRoutineId(Transaction txn, int dayIndex) async {
+    final day = getDayName(dayIndex);
+
+    await txn.insert('routines', {
+      'day': day,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+
+    final result = await txn.query(
+      'routines',
+      columns: ['routine_id'],
+      where: 'day = ?',
+      whereArgs: [day],
+      limit: 1,
+    );
+
+    return result.first['routine_id'] as int;
+  }
+
+  Future<void> syncStoneRoutines(
+    Transaction txn,
+    int stoneId,
+    Iterable<int> dayIndexes,
+  ) async {
+    final routineIds = <int>{};
+
+    for (final dayIndex in dayIndexes) {
+      final routineId = await getOrCreateRoutineId(txn, dayIndex);
+
+      routineIds.add(routineId);
+
+      await txn.insert('routine_stones', {
+        'routine_id': routineId,
+        'stone_id': stoneId,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    if (routineIds.isEmpty) {
+      await txn.delete(
+        'routine_stones',
+        where: 'stone_id = ?',
+        whereArgs: [stoneId],
+      );
+    } else {
+      final placeholders = List.filled(routineIds.length, '?').join(', ');
+
+      await txn.delete(
+        'routine_stones',
+        where: 'stone_id = ? AND routine_id NOT IN ($placeholders)',
+        whereArgs: [stoneId, ...routineIds],
+      );
+    }
+  }
+
+  // ==========================================
+  // GOALS
+  // ==========================================
 
   Future<int> insertGoal(GoalItem goal) async {
     final db = await database;
@@ -229,32 +318,9 @@ class DatabaseHelper {
     return db.delete('goals', where: 'goal_id = ?', whereArgs: [goalId]);
   }
 
-  Future<int> insertRoutine({
-    required String day,
-    List<StoneItem> stones = const [],
-  }) async {
-    final db = await database;
-
-    return db.transaction((txn) async {
-      final routineId = await txn.insert('routines', {'day': day});
-
-      for (final stone in stones) {
-        final stoneId = await txn.insert('stones', {
-          'routine_id': routineId,
-          'work': stone.work,
-        });
-
-        for (final entry in stone.day_point_time_period.entries) {
-          await txn.insert(
-            'stone_schedules',
-            entry.value.toMap(stoneId, entry.key),
-          );
-        }
-      }
-
-      return routineId;
-    });
-  }
+  // ==========================================
+  // ROUTINES
+  // ==========================================
 
   Future<Routine?> getRoutineById(
     int routineId, {
@@ -306,86 +372,6 @@ class DatabaseHelper {
     return routines;
   }
 
-  Future<int> updateRoutine({
-    required int routineId,
-    required String day,
-    required List<StoneItem> stones,
-  }) async {
-    final db = await database;
-
-    return db.transaction((txn) async {
-      final count = await txn.update(
-        'routines',
-        {'day': day},
-        where: 'routine_id = ?',
-        whereArgs: [routineId],
-      );
-
-      if (count == 0) return 0;
-
-      final retainedIds = <int>[];
-
-      for (final stone in stones) {
-        int stoneId;
-
-        if (stone.stoneId == 0) {
-          stoneId = await txn.insert('stones', {
-            'routine_id': routineId,
-            'work': stone.work,
-          });
-        } else {
-          final updated = await txn.update(
-            'stones',
-            {'work': stone.work},
-            where: 'stone_id = ? AND routine_id = ?',
-            whereArgs: [stone.stoneId, routineId],
-          );
-
-          if (updated == 0) {
-            throw StateError(
-              'Stone ${stone.stoneId} does not belong to this routine.',
-            );
-          }
-
-          stoneId = stone.stoneId!;
-
-          await txn.delete(
-            'stone_schedules',
-            where: 'stone_id = ?',
-            whereArgs: [stoneId],
-          );
-        }
-
-        retainedIds.add(stoneId);
-
-        for (final entry in stone.day_point_time_period.entries) {
-          await txn.insert(
-            'stone_schedules',
-            entry.value.toMap(stoneId, entry.key),
-          );
-        }
-      }
-
-      if (retainedIds.isEmpty) {
-        await txn.delete(
-          'stones',
-          where: 'routine_id = ?',
-          whereArgs: [routineId],
-        );
-      } else {
-        final placeholders = List.filled(retainedIds.length, '?').join(', ');
-
-        await txn.delete(
-          'stones',
-          where: 'routine_id = ? AND stone_id NOT IN ($placeholders)',
-          whereArgs: [routineId, ...retainedIds],
-        );
-      }
-
-      return 1;
-    });
-  }
-
   Future<int> deleteRoutine(int routineId) async {
     final db = await database;
 
@@ -395,6 +381,10 @@ class DatabaseHelper {
       whereArgs: [routineId],
     );
   }
+
+  // ==========================================
+  // STONES
+  // ==========================================
 
   Future<int> insertStone(StoneItem stone) async {
     final db = await database;
@@ -408,6 +398,8 @@ class DatabaseHelper {
           entry.value.toMap(stoneId, entry.key),
         );
       }
+
+      await syncStoneRoutines(txn, stoneId, stone.day_point_time_period.keys);
 
       return stoneId;
     });
@@ -472,7 +464,7 @@ class DatabaseHelper {
   }
 
   Future<List<StoneItem>> getAllStones() async {
-    final db = await DatabaseHelper.instance.database;
+    final db = await database;
 
     final result = await db.query('stones', orderBy: 'stone_id ASC');
 
@@ -551,6 +543,13 @@ class DatabaseHelper {
 
       if (count == 0) return 0;
 
+      // Reset completion status for this Stone.
+      await txn.delete(
+        'stone_completions',
+        where: 'stone_id = ?',
+        whereArgs: [stoneId],
+      );
+
       await txn.delete(
         'stone_schedules',
         where: 'stone_id = ?',
@@ -564,6 +563,8 @@ class DatabaseHelper {
         );
       }
 
+      await syncStoneRoutines(txn, stoneId, stone.day_point_time_period.keys);
+
       return count;
     });
   }
@@ -574,6 +575,10 @@ class DatabaseHelper {
     return db.delete('stones', where: 'stone_id = ?', whereArgs: [stoneId]);
   }
 
+  // ==========================================
+  // STONE COMPLETIONS
+  // ==========================================
+
   Future<int> updateStoneCompletion({
     required int routineId,
     required int stoneId,
@@ -581,6 +586,7 @@ class DatabaseHelper {
     required bool isCompleted,
   }) async {
     final db = await database;
+
     final dateString = dateOnly(date);
 
     if (isCompleted) {
@@ -594,10 +600,10 @@ class DatabaseHelper {
     return db.delete(
       'stone_completions',
       where: '''
-      routine_id = ?
-      AND stone_id = ?
-      AND completion_date = ?
-    ''',
+        routine_id = ?
+        AND stone_id = ?
+        AND completion_date = ?
+      ''',
       whereArgs: [routineId, stoneId, dateString],
     );
   }
@@ -613,10 +619,10 @@ class DatabaseHelper {
       'stone_completions',
       columns: ['stone_id'],
       where: '''
-      routine_id = ?
-      AND stone_id = ?
-      AND completion_date = ?
-    ''',
+        routine_id = ?
+        AND stone_id = ?
+        AND completion_date = ?
+      ''',
       whereArgs: [routineId, stoneId, dateOnly(date)],
       limit: 1,
     );
@@ -635,15 +641,19 @@ class DatabaseHelper {
       columns: ['stone_id'],
       where:
           '''
-      completion_date = ?
-      ${routineId != null ? 'AND routine_id = ?' : ''}
-    ''',
+        completion_date = ?
+        ${routineId != null ? 'AND routine_id = ?' : ''}
+      ''',
       whereArgs: [dateOnly(date), if (routineId != null) routineId],
       distinct: true,
     );
 
     return result.map((row) => row['stone_id'] as int).toList();
   }
+
+  // ==========================================
+  // ROUTINE-SPECIFIC SCHEDULES
+  // ==========================================
 
   Future<void> updateRoutineStoneSchedules(
     int routineId,
@@ -653,6 +663,19 @@ class DatabaseHelper {
     final db = await database;
 
     await db.transaction((txn) async {
+      final association = await txn.query(
+        'routine_stones',
+        where: 'routine_id = ? AND stone_id = ?',
+        whereArgs: [routineId, stoneId],
+        limit: 1,
+      );
+
+      if (association.isEmpty) {
+        throw StateError(
+          'Stone $stoneId is not associated with routine $routineId.',
+        );
+      }
+
       await txn.delete(
         'routine_stone_schedules',
         where: 'routine_id = ? AND stone_id = ?',
@@ -667,6 +690,10 @@ class DatabaseHelper {
       }
     });
   }
+
+  // ==========================================
+  // ANALYTICS
+  // ==========================================
 
   Future<int> saveAnalytics(Analytics analytics) async {
     final db = await database;
@@ -743,6 +770,10 @@ class DatabaseHelper {
   Future<void> cleanOldAnalytics() async {
     await deleteAnalyticsOlderThan30Days();
   }
+
+  // ==========================================
+  // DATABASE
+  // ==========================================
 
   Future<void> close() async {
     if (_database != null && _database!.isOpen) {

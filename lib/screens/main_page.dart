@@ -15,16 +15,17 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage> {
   late PageController pageController;
+  final GlobalKey<HomeState> homeKey = GlobalKey<HomeState>();
 
   int currentIndex = 0;
 
-  final List<Widget> screens = const [
-    Home(),
-    Summary(),
-    StonePage(),
-    Goals(),
-    Settings(),
-  ];
+late final List<Widget> screens = [
+  Home(key: homeKey),
+  const Summary(),
+  const StonePage(),
+  const Goals(),
+  const Settings(),
+];
 
   @override
   void initState() {
@@ -33,13 +34,19 @@ class _MainPageState extends State<MainPage> {
     pageController = PageController(viewportFraction: 1.0, initialPage: 0);
   }
 
-  void changePage(int index) {
-    pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
-    );
+void changePage(int index) {
+  if (index == currentIndex) return;
+
+  if (index == 0 && currentIndex == 2) {
+    homeKey.currentState?.refreshHome();
   }
+
+  pageController.animateToPage(
+    index,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeInOut,
+  );
+}
 
   Widget _navItem(IconData unselectedIcon, IconData selectedIcon, int index) {
     bool isSelected = currentIndex == index;
@@ -76,7 +83,7 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 26, 33, 31),
+      backgroundColor: const Color.fromARGB(255, 12, 10, 10),
 
       body: Column(
         children: [

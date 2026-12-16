@@ -5,6 +5,7 @@ class GoalItem {
   final DateTime reminderDate;
   final double points;
   bool isCompleted;
+  bool forEveryYear;
 
   GoalItem({
     this.goalId,
@@ -12,6 +13,7 @@ class GoalItem {
     required this.reminderDate,
     required this.points,
     this.isCompleted = false,
+    this.forEveryYear = false,
   });
 
   String get formattedDate {
@@ -50,6 +52,7 @@ class GoalItem {
       'reminder_date': reminderDate.toIso8601String(),
       'points': points,
       'is_completed': isCompleted ? 1 : 0,
+      'every_year': forEveryYear ? 1 : 0,
     };
   }
 
@@ -62,6 +65,7 @@ class GoalItem {
       ),
       points: (map['points'] as num).toDouble(),
       isCompleted: (map['is_completed'] as int) == 1,
+      forEveryYear: (map['every_year'] as int? ?? 0) == 1,
     );
   }
 }

@@ -84,8 +84,9 @@ class _GoalEditState extends State<GoalEdit> {
     await db.insertGoal(goal);
   }
 
-  Future<void> updateGoal(int goalId, GoalItem goal) async {
+  Future<void> updateGoal(int goalId, GoalItem goal,context) async {
     await db.updateGoal(goal);
+    Navigator.pop(context);
   }
 
 
@@ -446,7 +447,7 @@ class _GoalEditState extends State<GoalEdit> {
     if (widget.goalId == null) {
       await insertGoal(goal);
     } else {
-      await updateGoal(widget.goalId!, goal);
+      await updateGoal(widget.goalId!, goal,context);
     }
 
     if (!mounted) return;
@@ -467,6 +468,7 @@ class _GoalEditState extends State<GoalEdit> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+        resizeToAvoidBottomInset: false,
       backgroundColor: const Color.fromARGB(255, 39, 52, 54),
       body: isLoading
           ? const Center(

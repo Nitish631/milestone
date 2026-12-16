@@ -471,6 +471,40 @@ class DatabaseHelper {
     );
   }
 
+  Future<List<StoneItem>> getAllStones() async {
+    final db = await DatabaseHelper.instance.database;
+
+    final result = await db.query('stones', orderBy: 'stone_id ASC');
+
+    final stones = <StoneItem>[];
+
+    for (final row in result) {
+      final stoneId = row['stone_id'] as int;
+
+      final schedules = await db.query(
+        'stone_schedules',
+        where: 'stone_id = ?',
+        whereArgs: [stoneId],
+      );
+
+      final scheduleMap = <int, PHMP>{};
+
+      for (final schedule in schedules) {
+        scheduleMap[schedule['day_index'] as int] = PHMP.fromMap(schedule);
+      }
+
+      stones.add(
+        StoneItem(
+          stoneId: stoneId,
+          work: row['work'] as String,
+          day_point_time_period: scheduleMap,
+        ),
+      );
+    }
+
+    return stones;
+  }
+
   Future<List<StoneItem>> getStonesByRoutineId(
     int routineId, {
     DateTime? completionDate,

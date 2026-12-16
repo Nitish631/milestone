@@ -497,6 +497,7 @@ class _EditStoneState extends State<EditStone> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+        resizeToAvoidBottomInset: false,
       backgroundColor: const Color.fromARGB(255, 39, 52, 54),
       body: isLoading
           ? const Center(

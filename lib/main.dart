@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:milestone/screens/main_page.dart' show MainPage;
+import 'package:milestone/storage/database.dart';
 
 void main() {
+  DatabaseHelper db=DatabaseHelper.instance;
   runApp(const MyApp());
 }
 

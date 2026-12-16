@@ -19,42 +19,19 @@ class _GoalPageState extends State<Goals> {
 
   List<GoalItem> goals = [];
 
-  // late List<GoalItem> goals = [
-  //   GoalItem(
-  //     goalId: 1,
-  //     goal: 'Complete Flutter Project',
-  //     reminderDate: DateTime(2026, 12, 16),
-  //     points: 100,
-  //   ),
-  //   GoalItem(
-  //     goalId: 2,
-  //     goal: 'Learn Machine Learning',
-  //     reminderDate: DateTime(2027, 3, 20),
-  //     points: 200,
-  //   ),
-  //   GoalItem(
-  //     goalId: 3,
-  //     goal: 'Participate in Hackathon',
-  //     reminderDate: DateTime(2027, 5, 10),
-  //     points: 150,
-  //   ),
-  //   GoalItem(
-  //     goalId: 4,
-  //     goal: 'Complete College Project',
-  //     reminderDate: DateTime(2027, 2, 5),
-  //     points: 250,
-  //   ),
-  // ];
-
   @override
   void initState() {
-    db = DatabaseHelper.instance;
     super.initState();
+    db = DatabaseHelper.instance;
     loadAllGoals();
   }
 
-  Future<void>loadAllGoals()async{
-    goals=await db.getAllGoals();
+  Future<void> loadAllGoals() async {
+    goals = await db.getAllGoals();
+    if (!mounted) return;
+    setState(() {
+      goals = goals;
+    });
   }
 
   Future<void> storeCompletedGoal(int goalId) async {
@@ -66,15 +43,26 @@ class _GoalPageState extends State<Goals> {
   }
 
   Future<void> updateCompletion(GoalItem goal, bool? value) async {
-    if (value == null) return;
+      if (value == null) return;
 
-    setState(() {
-      goal.isCompleted = value;
-    });
+      final now = DateTime.now();
 
-    if (value) {
-      await storeCompletedGoal(goal.goalId!);
-    }
+      if (goal.reminderDate.isBefore(now)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This goal has expired.'),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        goal.isCompleted = value;
+      });
+
+      if (value) {
+        await storeCompletedGoal(goal.goalId!);
+      }
   }
 
   Future<void> deleteGoalId() async {
@@ -110,7 +98,7 @@ class _GoalPageState extends State<Goals> {
       context,
       MaterialPageRoute(builder: (context) => GoalEdit(goalId: goalId)),
     ).then((_) {
-      setState(() {});
+      loadAllGoals();
     });
   }
 
@@ -186,9 +174,11 @@ class _GoalPageState extends State<Goals> {
               activeColor: Colors.tealAccent,
               checkColor: Colors.black,
               side: const BorderSide(color: Colors.white70, width: 1.5),
-              onChanged: (value) {
-                updateCompletion(goal, value);
-              },
+              onChanged: goal.isCompleted
+                  ? (value) {}
+                  : (value) {
+                      updateCompletion(goal, value);
+                    },
             ),
           ],
         ),
@@ -260,51 +250,36 @@ class _GoalPageState extends State<Goals> {
               const SizedBox(height: 15),
 
               Expanded(
-                child: displayGoals.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No Goals Available',
-                          style: GoogleFonts.quicksand(
-                            color: Colors.white70,
-                            fontSize: 16,
+                child: ListView.builder(
+                  itemCount: displayGoals.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == displayGoals.length) {
+                      return Column(
+                        children: [
+                          InkWell(
+                            onTap: () {
+                              openGoalEdit(null);
+                            },
+                            child: Container(
+                              height: 70,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: const Color.fromARGB(255, 62, 148, 195),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Center(
+                                child: Icon(Icons.add, size: 30),
+                              ),
+                            ),
                           ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: displayGoals.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == displayGoals.length) {
-                            return Column(
-                              children: [
-                                InkWell(
-                                  onTap: () {
-                                    openGoalEdit(null);
-                                  },
-                                  child: Container(
-                                    height: 70,
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: const Color.fromARGB(
-                                        255,
-                                        62,
-                                        148,
-                                        195,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(Icons.add, size: 30),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 130),
-                              ],
-                            );
-                          }
+                          const SizedBox(height: 130),
+                        ],
+                      );
+                    }
 
-                          return buildGoalCard(displayGoals[index]);
-                        },
-                      ),
+                    return buildGoalCard(displayGoals[index]);
+                  },
+                ),
               ),
             ],
           ),
@@ -368,11 +343,12 @@ class _GoalPageState extends State<Goals> {
 
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: () {
+                              onPressed: () async {
+                                await deleteGoalId();
                                 setState(() {
-                                  deleteGoalId();
                                   isPopupedDelete = false;
                                 });
+                                loadAllGoals();
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.redAccent,

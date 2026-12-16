@@ -3,8 +3,7 @@ import 'package:milestone/DTOs/routine.dart';
 import 'package:milestone/DTOs/stone.dart';
 import 'package:milestone/screens/stone_selection.dart';
 import 'package:google_fonts/google_fonts.dart';
-
-
+import 'package:milestone/storage/database.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -14,12 +13,13 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  final List<Routine> routines = [
-    const Routine(routineId: 1, stones: [], day: 'Sunday'),
-    const Routine(routineId: 2, stones: [], day: 'Monday'),
-    const Routine(routineId: 3, stones: [], day: 'Tuesday'),
-  ];
-
+  // final List<Routine> routines = [
+  //   const Routine(routineId: 1, stones: [], day: 'Sunday'),
+  //   const Routine(routineId: 2, stones: [], day: 'Monday'),
+  //   const Routine(routineId: 3, stones: [], day: 'Tuesday'),
+  // ];
+  List<Routine> routines = [];
+  late DatabaseHelper db;
   final List<String> dayOptions = [
     'Ordinary',
     'Sunday',
@@ -33,37 +33,37 @@ class _HomeState extends State<Home> {
 
   String selectedDay = 'Ordinary';
 
-  int dayIndex =0;
+  int dayIndex = 0;
   late int todayIndex;
 
   @override
   void initState() {
-    todayIndex= DateTime.now().weekday % 7 + 1;
+    db = DatabaseHelper.instance;
+    todayIndex = DateTime.now().weekday % 7 + 1;
     super.initState();
+  }
+
+  Future<void> loadRoutines() async {
+    routines = await db.getAllRoutines();
   }
 
   Routine get selectedRoutine {
     return routines.firstWhere(
-      (routine) => routine.routineId == dayIndex,
-      orElse: () => Routine(routineId: dayIndex, stones: [], day: selectedDay),
+      (routine) => routine.routineId == todayIndex,
+      orElse: () => routines.firstWhere(
+        (routine) => routine.routineId == dayIndex,
+        orElse: () =>
+            Routine(routineId: dayIndex, stones: [], day: selectedDay),
+      ),
     );
   }
 
-
-
-
-
-  void yourFunction(int day) {
-    // Database loading logic will go here
-  }
 
   void onDaySelected(int day) {
     setState(() {
       dayIndex = day;
       selectedDay = dayOptions[day];
     });
-
-    yourFunction(day);
   }
 
   void showDaySelectionDialog() {

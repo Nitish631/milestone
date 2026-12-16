@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:milestone/DTOs/stone.dart';
 import 'package:milestone/screens/edit_stone.dart';
-
-
-
+import 'package:milestone/storage/database.dart';
 
 class StonePage extends StatefulWidget {
   const StonePage({super.key});
@@ -21,40 +19,58 @@ class _StonePageState extends State<StonePage> {
     return DateTime.now().weekday % 7 + 1;
   }
 
-  final List<StoneItem> stones = [
-    StoneItem(
-      stoneId: 1,
-      work: 'Morning Exercise',
-      day_point_time_period: {
-        0: const PHMP(point: 50, hour: 6, minute: 0, period: 'AM'),
-        1: const PHMP(point: 10, hour: 6, minute: 30, period: 'AM'),
-        2: const PHMP(point: 15, hour: 7, minute: 0, period: 'AM'),
-        3: const PHMP(point: 20, hour: 7, minute: 30, period: 'AM'),
-      },
-    ),
+  late DatabaseHelper db;
+  List<StoneItem> stones = [];
 
-    StoneItem(
-      stoneId: 2,
-      work: 'Reading Books',
-      day_point_time_period: {
-        0: const PHMP(point: 5, hour: 8, minute: 0, period: 'AM'),
-        1: const PHMP(point: 10, hour: 8, minute: 30, period: 'AM'),
-        2: const PHMP(point: 15, hour: 9, minute: 0, period: 'AM'),
-        3: const PHMP(point: 2, hour: 11, minute: 30, period: 'PM'),
-      },
-    ),
+  // final List<StoneItem> stones = [
+  //   StoneItem(
+  //     stoneId: 1,
+  //     work: 'Morning Exercise',
+  //     day_point_time_period: {
+  //       0: const PHMP(point: 50, hour: 6, minute: 0, period: 'AM'),
+  //       1: const PHMP(point: 10, hour: 6, minute: 30, period: 'AM'),
+  //       2: const PHMP(point: 15, hour: 7, minute: 0, period: 'AM'),
+  //       3: const PHMP(point: 20, hour: 7, minute: 30, period: 'AM'),
+  //     },
+  //   ),
 
-    StoneItem(
-      stoneId: 3,
-      work: 'Learning Flutter',
-      day_point_time_period: {
-        0: const PHMP(point: 10, hour: 4, minute: 0, period: 'PM'),
-        1: const PHMP(point: 15, hour: 4, minute: 30, period: 'PM'),
-        2: const PHMP(point: 20, hour: 5, minute: 0, period: 'PM'),
-        3: const PHMP(point: 25, hour: 5, minute: 30, period: 'PM'),
-      },
-    ),
-  ];
+  //   StoneItem(
+  //     stoneId: 2,
+  //     work: 'Reading Books',
+  //     day_point_time_period: {
+  //       0: const PHMP(point: 5, hour: 8, minute: 0, period: 'AM'),
+  //       1: const PHMP(point: 10, hour: 8, minute: 30, period: 'AM'),
+  //       2: const PHMP(point: 15, hour: 9, minute: 0, period: 'AM'),
+  //       3: const PHMP(point: 2, hour: 11, minute: 30, period: 'PM'),
+  //     },
+  //   ),
+
+  //   StoneItem(
+  //     stoneId: 3,
+  //     work: 'Learning Flutter',
+  //     day_point_time_period: {
+  //       0: const PHMP(point: 10, hour: 4, minute: 0, period: 'PM'),
+  //       1: const PHMP(point: 15, hour: 4, minute: 30, period: 'PM'),
+  //       2: const PHMP(point: 20, hour: 5, minute: 0, period: 'PM'),
+  //       3: const PHMP(point: 25, hour: 5, minute: 30, period: 'PM'),
+  //     },
+  //   ),
+  // ];
+  @override
+  void initState() {
+    super.initState();
+    db = DatabaseHelper.instance;
+    loadAllStones();
+  }
+
+  Future<void> loadAllStones() async {
+    stones = await db.getAllStones();
+    if (!mounted) return;
+
+    setState(() {
+      stones = stones;
+    });
+  }
 
   List<StoneItem> get sortedStones {
     final result = List<StoneItem>.from(stones);
@@ -102,7 +118,7 @@ class _StonePageState extends State<StonePage> {
       context,
       MaterialPageRoute(builder: (context) => EditStone(stoneId: stoneId)),
     ).then((_) {
-      setState(() {});
+      loadAllStones();
     });
   }
 
@@ -184,40 +200,16 @@ class _StonePageState extends State<StonePage> {
     );
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
   void popupDeleteStone(int stoneId) {
     setState(() {
-      deletigStoneId=stoneId;
+      deletigStoneId = stoneId;
       isDeletePopuped = true;
     });
   }
-  void deleteStoneId(){
-//delete the deletingStoneId
 
-
+  Future<void> deleteStoneId() async {
+    await db.deleteStone(deletigStoneId!);
   }
-
-
-
-
-
-
-
-
-
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -283,62 +275,47 @@ class _StonePageState extends State<StonePage> {
               const SizedBox(height: 15),
 
               Expanded(
-                child: displayStones.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No Stones Available',
-                          style: GoogleFonts.quicksand(
-                            color: Colors.white70,
-                            fontSize: 16,
+                child: ListView.builder(
+                  itemCount: displayStones.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == displayStones.length) {
+                      return Column(
+                        children: [
+                          InkWell(
+                            onTap: () {
+                              openEditStone(null);
+                            },
+                            child: Container(
+                              height: 70,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: const Color.fromARGB(255, 62, 148, 195),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Center(
+                                child: Icon(Icons.add, size: 30),
+                              ),
+                            ),
                           ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: displayStones.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == displayStones.length) {
-                            return Column(
-                              children: [
-                                InkWell(
-                                  onTap: () {
-                                    openEditStone(null);
-                                  },
-                                  child: Container(
-                                    height: 70,
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: const Color.fromARGB(
-                                        255,
-                                        62,
-                                        148,
-                                        195,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(Icons.add, size: 30),
-                                    ),
-                                  ),
-                                ),
 
-                                const SizedBox(height: 130),
-                              ],
-                            );
-                          }
+                          const SizedBox(height: 130),
+                        ],
+                      );
+                    }
 
-                          return buildStoneCard(displayStones[index]);
-                        },
-                      ),
+                    return buildStoneCard(displayStones[index]);
+                  },
+                ),
               ),
             ],
           ),
         ),
         isDeletePopuped
             ? Positioned(
-              bottom: 270,
-              left: 30,
-              right: 30,
-              child: Container(
+                bottom: 270,
+                left: 30,
+                right: 30,
+                child: Container(
                   padding: const EdgeInsets.all(30),
                   decoration: BoxDecoration(
                     color: const Color.fromARGB(255, 28, 29, 37),
@@ -355,9 +332,9 @@ class _StonePageState extends State<StonePage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-              
+
                       const SizedBox(height: 12),
-              
+
                       Text(
                         'Are you sure you want to delete this Stone?',
                         textAlign: TextAlign.center,
@@ -366,16 +343,16 @@ class _StonePageState extends State<StonePage> {
                           fontSize: 16,
                         ),
                       ),
-              
+
                       const SizedBox(height: 25),
-              
+
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () {
                                 setState(() {
-                                  isDeletePopuped=false;
+                                  isDeletePopuped = false;
                                 });
                               },
                               style: OutlinedButton.styleFrom(
@@ -393,16 +370,17 @@ class _StonePageState extends State<StonePage> {
                               ),
                             ),
                           ),
-              
+
                           const SizedBox(width: 12),
-              
+
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: () {
+                              onPressed: () async {
+                                await deleteStoneId();
                                 setState(() {
-                                  isDeletePopuped=false;
-                                  deleteStoneId();
+                                  isDeletePopuped = false;
                                 });
+                                loadAllStones();
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.redAccent,
@@ -424,7 +402,7 @@ class _StonePageState extends State<StonePage> {
                     ],
                   ),
                 ),
-            )
+              )
             : SizedBox(),
       ],
     );

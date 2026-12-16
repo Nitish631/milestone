@@ -6,8 +6,6 @@ import 'package:milestone/DTOs/stone.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
-
-
 class DatabaseHelper {
   DatabaseHelper._();
 
@@ -39,8 +37,6 @@ class DatabaseHelper {
 
     return _database!;
   }
-
-
 
   Future<void> _createTables(Database db, int version) async {
     await db.execute('''
@@ -200,8 +196,6 @@ class DatabaseHelper {
       whereArgs: [goalId],
     );
   }
-
-
 
 
   Future<int> insertRoutine({
@@ -597,6 +591,7 @@ class DatabaseHelper {
     return result.map((row) => row['stone_id'] as int).toList();
   }
 
+
   Future<int> saveAnalytics(Analytics analytics) async {
     final db = await database;
 
@@ -679,8 +674,6 @@ class DatabaseHelper {
     );
   }
 
-
-
   Future<void> cleanOldAnalytics() async {
     await deleteAnalyticsOlderThan30Days();
   }
@@ -693,16 +686,10 @@ class DatabaseHelper {
   }
 }
 
-
-
 String dateOnly(DateTime date) {
-  final year = date.year.toString();
+  final year = date.year.toString().padLeft(4, '0');
   final month = date.month.toString().padLeft(2, '0');
   final day = date.day.toString().padLeft(2, '0');
 
   return '$year-$month-$day';
-}
-
-String _dateTimeString(DateTime date) {
-  return date.toIso8601String();
 }

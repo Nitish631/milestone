@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:milestone/DTOs/goal.dart';
+import 'package:milestone/storage/database.dart';
 
 class GoalEdit extends StatefulWidget {
   const GoalEdit({super.key, this.goalId});
@@ -30,9 +31,10 @@ class _GoalEditState extends State<GoalEdit> {
   static const int firstYear = 2000;
   static const int lastYear = 2100;
 
-  DateTime selectedDate = DateTime.now();
+  DateTime selectedDate = DateTime.now();//
 
-  int selectedPoints = 0;
+  int selectedPoints = 0;//
+  late DatabaseHelper db;
 
   bool isLoading = false;
 
@@ -57,6 +59,7 @@ class _GoalEditState extends State<GoalEdit> {
 
   @override
   void initState() {
+    db=DatabaseHelper.instance;
     super.initState();
 
     if (widget.goalId != null) {
@@ -70,13 +73,23 @@ class _GoalEditState extends State<GoalEdit> {
     }
   }
 
+
+
+
   Future<GoalItem?> getGoalById(int goalId) async {
-    return null;
+    return await db.getGoalById(goalId);
   }
 
-  Future<void> insertGoal(GoalItem goal) async {}
+  Future<void> insertGoal(GoalItem goal) async {
+    await db.insertGoal(goal);
+  }
 
-  Future<void> updateGoal(int goalId, GoalItem goal) async {}
+  Future<void> updateGoal(int goalId, GoalItem goal) async {
+    await db.updateGoal(goal);
+  }
+
+
+
 
   Future<void> loadGoal(int goalId) async {
     setState(() {
@@ -424,7 +437,7 @@ class _GoalEditState extends State<GoalEdit> {
     }
 
     final goal = GoalItem(
-      goalId: widget.goalId ?? 0,
+      goalId: widget.goalId,
       goal: goalController.text.trim(),
       reminderDate: selectedDate,
       points: selectedPoints.toDouble(),

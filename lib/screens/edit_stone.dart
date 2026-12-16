@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:milestone/DTOs/stone.dart';
+import 'package:milestone/storage/database.dart';
 
 class EditStone extends StatefulWidget {
   const EditStone({super.key, this.stoneId});
@@ -26,7 +27,7 @@ class _EditStoneState extends State<EditStone> {
 
   final FixedExtentScrollController pointController =
       FixedExtentScrollController(initialItem: 0);
-
+  late DatabaseHelper db;
   final Map<int, PHMP> dayPointTimePeriod = {};
 
   final List<String> days = [
@@ -52,6 +53,7 @@ class _EditStoneState extends State<EditStone> {
 
   @override
   void initState() {
+    db=DatabaseHelper.instance;
     super.initState();
 
     if (widget.stoneId != null) {
@@ -60,12 +62,16 @@ class _EditStoneState extends State<EditStone> {
   }
 
   Future<StoneItem?> getStoneById(int stoneId) async {
-    return null;
+    return await db.getStoneById(stoneId);
   }
 
-  Future<void> insertStone(StoneItem stone) async {}
+  Future<void> insertStone(StoneItem stone) async {
+    await db.insertStone(stone);
+  }
 
-  Future<void> updateStone(int stoneId, StoneItem stone) async {}
+  Future<void> updateStone(int stoneId, StoneItem stone) async {
+    await updateStone(stoneId, stone);
+  }
 
   Future<void> loadStone(int stoneId) async {
     setState(() {
@@ -461,7 +467,7 @@ class _EditStoneState extends State<EditStone> {
     }
 
     final stone = StoneItem(
-      stoneId: widget.stoneId ?? 0,
+      stoneId: widget.stoneId,
       work: workController.text.trim(),
       day_point_time_period: Map<int, PHMP>.from(dayPointTimePeriod),
     );

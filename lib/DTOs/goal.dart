@@ -1,13 +1,13 @@
 
 class GoalItem {
-  final int goalId;
+  final int? goalId;
   final String goal;
   final DateTime reminderDate;
   final double points;
   bool isCompleted;
 
   GoalItem({
-    required this.goalId,
+    this.goalId,
     required this.goal,
     required this.reminderDate,
     required this.points,
@@ -55,7 +55,7 @@ class GoalItem {
 
   factory GoalItem.fromMap(Map<String, Object?> map) {
     return GoalItem(
-      goalId: map['goal_id'] as int,
+      goalId: map['goal_id'] as int?,
       goal: map['goal'] as String,
       reminderDate: DateTime.parse(
         map['reminder_date'] as String,

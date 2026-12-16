@@ -115,7 +115,7 @@ class _StonePageState extends State<StonePage> {
     return GestureDetector(
       onTap: () => openEditStone(stone.stoneId),
       onLongPress: () {
-        popupDeleteStone(stone.stoneId);
+        popupDeleteStone(stone.stoneId!);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),

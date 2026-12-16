@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:milestone/DTOs/goal.dart';
 import 'package:milestone/screens/edit_goal.dart';
-
-
+import 'package:milestone/storage/database.dart';
 
 class Goals extends StatefulWidget {
   const Goals({super.key});
@@ -16,53 +15,57 @@ class _GoalPageState extends State<Goals> {
   String selectedSort = 'Date';
   bool isPopupedDelete = false;
   late int deletingGoalId;
+  late DatabaseHelper db;
 
-  final List<GoalItem> goals = [
-    GoalItem(
-      goalId: 1,
-      goal: 'Complete Flutter Project',
-      reminderDate: DateTime(2026, 12, 16),
-      points: 100,
-    ),
-    GoalItem(
-      goalId: 2,
-      goal: 'Learn Machine Learning',
-      reminderDate: DateTime(2027, 3, 20),
-      points: 200,
-    ),
-    GoalItem(
-      goalId: 3,
-      goal: 'Participate in Hackathon',
-      reminderDate: DateTime(2027, 5, 10),
-      points: 150,
-    ),
-    GoalItem(
-      goalId: 4,
-      goal: 'Complete College Project',
-      reminderDate: DateTime(2027, 2, 5),
-      points: 250,
-    ),
-  ];
+  List<GoalItem> goals = [];
 
+  // late List<GoalItem> goals = [
+  //   GoalItem(
+  //     goalId: 1,
+  //     goal: 'Complete Flutter Project',
+  //     reminderDate: DateTime(2026, 12, 16),
+  //     points: 100,
+  //   ),
+  //   GoalItem(
+  //     goalId: 2,
+  //     goal: 'Learn Machine Learning',
+  //     reminderDate: DateTime(2027, 3, 20),
+  //     points: 200,
+  //   ),
+  //   GoalItem(
+  //     goalId: 3,
+  //     goal: 'Participate in Hackathon',
+  //     reminderDate: DateTime(2027, 5, 10),
+  //     points: 150,
+  //   ),
+  //   GoalItem(
+  //     goalId: 4,
+  //     goal: 'Complete College Project',
+  //     reminderDate: DateTime(2027, 2, 5),
+  //     points: 250,
+  //   ),
+  // ];
 
-
-
-
-
-
-
-
-
-
-
-
-
-  void storeCompletedGoal(int goalId) {
-
-
+  @override
+  void initState() {
+    db = DatabaseHelper.instance;
+    super.initState();
+    loadAllGoals();
   }
 
-  void updateCompletion(GoalItem goal, bool? value) {
+  Future<void>loadAllGoals()async{
+    goals=await db.getAllGoals();
+  }
+
+  Future<void> storeCompletedGoal(int goalId) async {
+    final goal = await db.getGoalById(goalId);
+    if (goal != null) {
+      goal.isCompleted = true;
+      await db.updateGoal(goal);
+    }
+  }
+
+  Future<void> updateCompletion(GoalItem goal, bool? value) async {
     if (value == null) return;
 
     setState(() {
@@ -70,32 +73,13 @@ class _GoalPageState extends State<Goals> {
     });
 
     if (value) {
-      storeCompletedGoal(goal.goalId);
+      await storeCompletedGoal(goal.goalId!);
     }
   }
-  void deleteGoalId(){
 
-
-
+  Future<void> deleteGoalId() async {
+    await db.deleteGoal(goalId: deletingGoalId);
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   List<GoalItem> get sortedGoals {
     final result = List<GoalItem>.from(goals);
@@ -140,7 +124,7 @@ class _GoalPageState extends State<Goals> {
   Widget buildGoalCard(GoalItem goal) {
     return GestureDetector(
       onTap: () => openGoalEdit(goal.goalId),
-      onLongPress: () => popupDeleteGoal(goal.goalId),
+      onLongPress: () => popupDeleteGoal(goal.goalId!),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
@@ -326,89 +310,89 @@ class _GoalPageState extends State<Goals> {
           ),
         ),
         isPopupedDelete
-    ? Positioned(
-        left: 30,
-        right: 30,
-        bottom: 270,
-        child: Container(
-          padding: const EdgeInsets.all(30),
-          decoration: BoxDecoration(
-            color: const Color.fromARGB(255, 28, 29, 37),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Delete Stone?',
-                style: GoogleFonts.quicksand(
-                  color: Colors.white,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                'Are you sure you want to delete this Stone?',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.quicksand(
-                  color: Colors.white70,
-                  fontSize: 16,
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          isPopupedDelete = false;
-                        });
-                      },
-                      child: Text(
-                        'Cancel',
+            ? Positioned(
+                left: 30,
+                right: 30,
+                bottom: 270,
+                child: Container(
+                  padding: const EdgeInsets.all(30),
+                  decoration: BoxDecoration(
+                    color: const Color.fromARGB(255, 28, 29, 37),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Delete Stone?',
                         style: GoogleFonts.quicksand(
                           color: Colors.white,
+                          fontSize: 23,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(width: 12),
+                      const SizedBox(height: 12),
 
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        setState(() {
-                          deleteGoalId();
-                          isPopupedDelete = false;
-                        });
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: Text(
-                        'Delete',
+                      Text(
+                        'Are you sure you want to delete this Stone?',
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.quicksand(
-                          fontWeight: FontWeight.bold,
+                          color: Colors.white70,
+                          fontSize: 16,
                         ),
                       ),
-                    ),
+
+                      const SizedBox(height: 25),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () {
+                                setState(() {
+                                  isPopupedDelete = false;
+                                });
+                              },
+                              child: Text(
+                                'Cancel',
+                                style: GoogleFonts.quicksand(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () {
+                                setState(() {
+                                  deleteGoalId();
+                                  isPopupedDelete = false;
+                                });
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: Text(
+                                'Delete',
+                                style: GoogleFonts.quicksand(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      )
-    : const SizedBox(),
+                ),
+              )
+            : const SizedBox(),
       ],
     );
   }

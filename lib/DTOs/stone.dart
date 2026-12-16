@@ -34,14 +34,14 @@ class PHMP {
 }
 
 class StoneItem {
-  final int stoneId;
+  final int? stoneId;
   final String work;
   final Map<int, PHMP> day_point_time_period;
 
   bool isCompleted;
 
   StoneItem({
-    required this.stoneId,
+    this.stoneId,
     required this.work,
     required this.day_point_time_period,
     this.isCompleted = false,
